@@ -1,0 +1,415 @@
+<meta charset="utf-8">
+<title>Flash-Next FP8 Sweep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --plane: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --s1: #2a78d6;   /* blue — Max-Q / primary series */
+    --s2: #eb6834;   /* orange — Workstation */
+    --s3: #1baf7a;   /* aqua — third slot */
+    --good: #006300;
+    --tip-bg: #0b0b0b;
+    --tip-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --plane: #0d0d0d;
+      --surface: #1a1a19;
+      --ink: #ffffff;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --s1: #3987e5;
+      --s2: #d95926;
+      --s3: #199e70;
+      --good: #0ca30c;
+      --tip-bg: #fcfcfb;
+      --tip-ink: #0b0b0b;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --s1: #3987e5;
+    --s2: #d95926;
+    --s3: #199e70;
+    --good: #0ca30c;
+    --tip-bg: #fcfcfb;
+    --tip-ink: #0b0b0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--plane);
+    color: var(--ink);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 24px 72px; }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+
+  header h1 {
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    font-size: 27px; font-weight: 600; letter-spacing: -0.01em;
+    margin: 0 0 6px; text-wrap: balance;
+  }
+  .sub { color: var(--ink-2); max-width: 64ch; margin: 0 0 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .chip {
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px; color: var(--ink-2);
+    border: 1px solid var(--border); background: var(--surface);
+    border-radius: 999px; padding: 4px 11px; white-space: nowrap;
+  }
+  .chip b { color: var(--ink); font-weight: 600; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .tile {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px 12px;
+  }
+  .tile .k {
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
+  }
+  .tile .v { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .v small { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  .tile .n { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+  .tile .v.pass { color: var(--good); }
+
+  section.card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 22px 16px; margin-bottom: 20px;
+  }
+  section.card h2 { font-size: 16.5px; font-weight: 650; margin: 0 0 2px; }
+  section.card p.take { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; max-width: 72ch; }
+  .chart-scroll { overflow-x: auto; }
+  svg { display: block; }
+  svg text {
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; fill: var(--muted);
+  }
+  svg text.val { fill: var(--ink-2); font-size: 11px; }
+  svg text.axis-t { font-size: 11px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 2px 0 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+  .sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .sw.line { height: 3px; border-radius: 2px; width: 16px; }
+  .fn { font-size: 12px; color: var(--muted); margin: 10px 0 2px; max-width: 78ch; }
+
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+  th, td { text-align: right; padding: 7px 12px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--baseline);
+  }
+  td { color: var(--ink); }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--tip-bg); color: var(--tip-ink);
+    font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; font-size: 12px;
+    padding: 6px 9px; border-radius: 6px; white-space: pre; line-height: 1.45;
+  }
+  .hit { cursor: default; }
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Flash-Next FP8 Sweep</h1>
+  <p class="sub">Qwen3.8-Flash-Next-FP8 on vLLM (day-0 image), TP=2 across both RTX PRO 6000
+  Blackwell cards on espenpro6000 — measured 2026-08-27 at the model's native 262,144-token window.
+  Single stream, <span class="mono">reasoning_effort=low</span>, MTP speculative decoding (3 draft + 1),
+  FULL decode CUDA graphs, BF16 KV (FP8 KV is refused by the model's QSA attention).</p>
+  <div class="chips">
+    <div class="chip">Max-Q cap <b>325 W</b> (pinned)</div>
+    <div class="chip">Workstation cap <b>600 W</b></div>
+    <div class="chip">mem OC <b>+5000</b> → 16 501 MHz max, <b>15 865</b> under load</div>
+    <div class="chip">driver <b>595.84</b></div>
+    <div class="chip"><b>--disable-custom-all-reduce</b></div>
+    <div class="chip">GPU util <b>0.985</b></div>
+  </div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><div class="k">decode @ 250k ctx</div><div class="v">214.6 <small>tok/s</small></div><div class="n">flat from 2k → 250k</div></div>
+  <div class="tile"><div class="k">peak prefill</div><div class="v">12 883 <small>tok/s</small></div><div class="n">48k prompt, chunked</div></div>
+  <div class="tile"><div class="k">context window</div><div class="v">262 144</div><div class="n">native, no rope scaling</div></div>
+  <div class="tile"><div class="k">needle @ 254k</div><div class="v pass">PASS</div><div class="n">27.2 s end-to-end</div></div>
+</div>
+
+<section class="card">
+  <h2>Decode speed vs. context length</h2>
+  <p class="take">Decode is length-invariant: 194–228 tok/s from a 2k prompt to a 250k prompt.
+  Only 12 of 48 layers hold KV (QSA), the rest are GDN linear-attention — so a quarter-million
+  tokens of context costs decode nothing.</p>
+  <div class="chart-scroll"><div id="c-decode"></div></div>
+</section>
+
+<section class="card">
+  <h2>Prefill throughput vs. context length</h2>
+  <p class="take">Prefill holds 9.8–12.9k tok/s across the sweep; time-to-first-token grows
+  linearly with prompt size — 25.3 s to ingest a full 250k prompt. Labels under each point show TTFT.</p>
+  <div class="chart-scroll"><div id="c-prefill"></div></div>
+</section>
+
+<section class="card">
+  <h2>Power draw by phase</h2>
+  <p class="take">The Max-Q card runs pinned at its 325 W cap during heavy phases (322.5 W measured
+  at 48k decode — the cap, not the workload, is its ceiling). The Workstation card peaks at 473 W
+  of its 600 W budget. Both cards hold the overclocked memory at 15 865 MHz under load.</p>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--s1)"></span>RTX PRO 6000 Max-Q (cap 325 W)</span>
+    <span><span class="sw" style="background:var(--s2)"></span>RTX PRO 6000 Workstation (cap 600 W)</span>
+  </div>
+  <div class="chart-scroll"><div id="c-power"></div></div>
+  <p class="fn">Decode phases last under a second at ~200 tok/s (120–180 generated tokens), so each
+  decode value is a single 1 Hz sample; prefill means cover 2–25 samples. The 2k run finished too
+  fast to sample either phase, and 16k too fast to sample decode.</p>
+</section>
+
+<section class="card">
+  <h2>VRAM budget per card</h2>
+  <p class="take">Both serving variants, per 96 GB card. The daily driver keeps the 51.2 GB FP8
+  n-gram table on-GPU (25.6 GiB/card inside the weights block); the PLE-offload variant moves it
+  to a memory-mapped file served by a CPU process, trading ~30% decode speed for a 4× larger KV pool.</p>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--s1)"></span>weights (+ PLE table)</span>
+    <span><span class="sw" style="background:var(--s2)"></span>KV + state pool</span>
+    <span><span class="sw" style="background:var(--s3)"></span>activations + graphs</span>
+    <span><span class="sw" style="background:var(--baseline)"></span>headroom</span>
+  </div>
+  <div class="chart-scroll"><div id="c-vram"></div></div>
+</section>
+
+<section class="card">
+  <h2>How it got fast</h2>
+  <p class="take">Single-stream decode at low effort, short prompt, across the two-day campaign.
+  The launch-day config ran eager (no CUDA graphs) and paid ~5× in kernel-launch overhead;
+  the fix chain was PLE offload → mmap table → <span class="mono">--disable-custom-all-reduce</span>
+  (the hidden graph-capture killer on this mixed Max-Q/WS pair) → table back on GPU.</p>
+  <div class="chart-scroll"><div id="c-journey"></div></div>
+</section>
+
+<section class="card">
+  <h2>Sweep data</h2>
+  <table>
+    <thead><tr>
+      <th>context</th><th>prompt tok</th><th>TTFT</th><th>prefill tok/s</th><th>decode tok/s</th>
+      <th>Max-Q W (pre / dec)</th><th>WS W (pre / dec)</th><th>mem clock</th>
+    </tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <p class="fn">KV pool grows with the configured window (vLLM page sizing): 110k tokens at a 32k
+  window (util 0.97), 149k @ 64k (0.97), 266k @ 131k (0.985), 296k @ 262k (0.985) — so the native
+  window costs nothing at the short end. Needles retrieved at 42k, 115k and 254k.</p>
+</section>
+</div>
+<div id="tip"></div>
+
+<script>
+const SWEEP = [
+  { ctx:"2k",   tok:2058,   ttft:0.23,  pre:8769,  dec:194.0, p0p:null,  p1p:null,  p0d:null,  p1d:null },
+  { ctx:"16k",  tok:16059,  ttft:1.25,  pre:12804, dec:220.6, p0p:217.6, p1p:298.7, p0d:null,  p1d:null },
+  { ctx:"48k",  tok:48059,  ttft:3.73,  pre:12883, dec:228.0, p0p:295.9, p1p:409.7, p0d:322.5, p1d:443.9 },
+  { ctx:"96k",  tok:96059,  ttft:7.76,  pre:12381, dec:196.8, p0p:313.0, p1p:431.0, p0d:293.1, p1d:399.8 },
+  { ctx:"192k", tok:191060, ttft:17.58, pre:10868, dec:221.6, p0p:317.1, p1p:440.7, p0d:298.4, p1d:417.4 },
+  { ctx:"250k", tok:249060, ttft:25.3,  pre:9844,  dec:214.6, p0p:318.7, p1p:447.6, p0d:155.2, p1d:318.8 },
+];
+const JOURNEY = [
+  { name:"eager (launch day)",              v:40.6,  ref:false },
+  { name:"+ PLE offload + CUDA graphs",     v:140.7, ref:false },
+  { name:"(offload + DeepGEMM MoE)",        v:115.5, ref:false },
+  { name:"table on GPU + graphs",           v:196.1, ref:false },
+  { name:"native 262k window (final)",      v:202.0, ref:false },
+  { name:"SGLang NVFP4 reference",          v:232.9, ref:true  },
+];
+const VRAM = [
+  { name:"Daily driver (262k window)", segs:[87.9, 4.9, 1.45], free:0.72,
+    note:"table on GPU · KV pool 296k tokens" },
+  { name:"PLE-offload variant",        segs:[63.7, 19.5, 1.45], free:10.32,
+    note:"table mmap on CPU · KV pool 720k tokens" },
+];
+
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const tip = document.getElementById("tip");
+function hover(el, text) {
+  el.classList.add("hit");
+  el.addEventListener("mousemove", e => {
+    tip.style.display = "block"; tip.textContent = text;
+    const pad = 14, w = tip.offsetWidth;
+    let x = e.clientX + pad;
+    if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+    tip.style.left = x + "px"; tip.style.top = (e.clientY + pad) + "px";
+  });
+  el.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function svgRoot(mount, w, h) {
+  const s = el("svg", { viewBox: `0 0 ${w} ${h}`, width: "100%", preserveAspectRatio: "xMidYMid meet" });
+  s.style.minWidth = "560px";
+  document.getElementById(mount).appendChild(s);
+  return s;
+}
+const fmtK = t => t >= 1000 ? Math.round(t / 1000) + "k" : t;
+
+/* ---- line chart over context length ---- */
+function lineChart(mount, yKey, yMax, yTicks, unit, labelFn) {
+  const W = 900, H = 310, L = 62, R = 24, T = 34, B = 44;
+  const s = svgRoot(mount, W, H);
+  const xMax = 262144;
+  const x = t => L + (W - L - R) * (t / xMax);
+  const y = v => T + (H - T - B) * (1 - v / yMax);
+  for (const tv of yTicks) {
+    el("line", { x1: L, x2: W - R, y1: y(tv), y2: y(tv), stroke: "var(--grid)", "stroke-width": 1 }, s);
+    el("text", { x: L - 8, y: y(tv) + 4, "text-anchor": "end" }, s).textContent = tv;
+  }
+  el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: "var(--baseline)", "stroke-width": 1 }, s);
+  for (const t of [0, 65536, 131072, 196608, 262144]) {
+    el("text", { x: x(t), y: H - B + 18, "text-anchor": "middle" }, s).textContent = fmtK(t);
+  }
+  el("text", { x: x(131072), y: H - 6, "text-anchor": "middle", class: "axis-t" }, s).textContent = "prompt tokens";
+  el("text", { x: 14, y: T - 14, "text-anchor": "start", class: "axis-t" }, s).textContent = unit;
+  const pts = SWEEP.map(d => [x(d.tok), y(d[yKey]), d]);
+  el("path", { d: "M" + pts.map(p => p[0] + "," + p[1]).join(" L"),
+               fill: "none", stroke: "var(--s1)", "stroke-width": 2 }, s);
+  for (const [px, py, d] of pts) {
+    el("circle", { cx: px, cy: py, r: 4.5, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, s);
+    const lx = Math.min(Math.max(px, L + 26), W - R - 14);
+    const lab = el("text", { x: lx, y: labelFn.above ? py - 12 : py + 22, "text-anchor": "middle", class: "val" }, s);
+    lab.textContent = labelFn.text(d);
+    const hit = el("circle", { cx: px, cy: py, r: 14, fill: "transparent" }, s);
+    hover(hit, `${d.ctx} ctx  (${d.tok.toLocaleString()} tok)\nprefill ${d.pre.toLocaleString()} tok/s  ·  TTFT ${d.ttft} s\ndecode ${d.dec} tok/s`);
+  }
+}
+lineChart("c-decode", "dec", 250, [0, 50, 100, 150, 200, 250], "decode tok/s",
+  { above: true, text: d => d.dec });
+lineChart("c-prefill", "pre", 14000, [0, 3500, 7000, 10500, 14000], "prefill tok/s",
+  { above: false, text: d => d.ttft + " s" });
+
+/* ---- power: grouped bars, two panels ---- */
+(function powerChart() {
+  const W = 900, H = 330, L = 62, R = 16, T = 30, B = 40, MID = 26;
+  const s = svgRoot("c-power", W, H);
+  const panelW = (W - L - R - MID) / 2;
+  const yMax = 620;
+  const y = v => T + (H - T - B) * (1 - v / yMax);
+  const panels = [
+    { x0: L,                 key: ["p0p", "p1p"], title: "prefill", rows: SWEEP.filter(d => d.p0p != null) },
+    { x0: L + panelW + MID,  key: ["p0d", "p1d"], title: "decode",  rows: SWEEP.filter(d => d.p0d != null) },
+  ];
+  for (const tv of [0, 150, 300, 450, 600]) {
+    el("line", { x1: L, x2: W - R, y1: y(tv), y2: y(tv), stroke: "var(--grid)", "stroke-width": 1 }, s);
+    el("text", { x: L - 8, y: y(tv) + 4, "text-anchor": "end" }, s).textContent = tv;
+  }
+  el("text", { x: 14, y: T - 14, class: "axis-t" }, s).textContent = "watts";
+  for (const cap of [{ v: 325, c: "var(--s1)", t: "325 W cap" }, { v: 600, c: "var(--s2)", t: "600 W cap" }]) {
+    el("line", { x1: L, x2: W - R, y1: y(cap.v), y2: y(cap.v), stroke: cap.c,
+                 "stroke-width": 1.25, "stroke-dasharray": "5 4", opacity: 0.75 }, s);
+    el("text", { x: W - R, y: y(cap.v) - 5, "text-anchor": "end", fill: cap.c, class: "axis-t" }, s).textContent = cap.t;
+  }
+  for (const p of panels) {
+    el("text", { x: p.x0 + panelW / 2, y: T - 14, "text-anchor": "middle", class: "axis-t" }, s).textContent = p.title;
+    const n = p.rows.length, group = panelW / n;
+    const bw = Math.min(26, (group - 14) / 2);
+    p.rows.forEach((d, i) => {
+      const cx = p.x0 + group * i + group / 2;
+      [["p0", "var(--s1)", "Max-Q"], ["p1", "var(--s2)", "Workstation"]].forEach(([pre, col, name], j) => {
+        const v = d[p.key[j]];
+        const bx = cx - bw - 1 + j * (bw + 2);
+        const bh = y(0) - y(v);
+        const r = el("rect", { x: bx, y: y(v), width: bw, height: bh, fill: col, rx: 3 }, s);
+        hover(r, `${name} · ${p.title} @ ${d.ctx}\n${v} W  ·  mem 15 865 MHz`);
+      });
+      el("text", { x: cx, y: H - B + 18, "text-anchor": "middle" }, s).textContent = d.ctx;
+    });
+  }
+  el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: "var(--baseline)", "stroke-width": 1 }, s);
+})();
+
+/* ---- VRAM stacked horizontal bars ---- */
+(function vramChart() {
+  const W = 900, H = 190, L = 16, R = 60, T = 14, rowH = 74;
+  const s = svgRoot("c-vram", W, H);
+  const total = 94.97;
+  const x = v => L + (W - L - R) * (v / total);
+  const segCols = ["var(--s1)", "var(--s2)", "var(--s3)"];
+  const segNames = ["weights + PLE table", "KV + state pool", "activations + graphs"];
+  VRAM.forEach((row, ri) => {
+    const y0 = T + ri * rowH + 18;
+    el("text", { x: L, y: y0 - 6, class: "val", "font-size": "12.5" }, s).textContent = row.name + " — " + row.note;
+    let acc = 0;
+    row.segs.forEach((v, i) => {
+      const r = el("rect", { x: x(acc) + (i ? 2 : 0), y: y0, width: Math.max(x(acc + v) - x(acc) - (i ? 2 : 0), 1.5),
+                             height: 26, fill: segCols[i], rx: 3 }, s);
+      hover(r, `${segNames[i]}\n${v.toFixed(2)} GiB / card`);
+      if (v > 4) el("text", { x: x(acc + v / 2), y: y0 + 17, "text-anchor": "middle",
+                              fill: "#ffffff", "font-size": "11" }, s).textContent = v.toFixed(1);
+      acc += v;
+    });
+    const fr = el("rect", { x: x(acc) + 2, y: y0, width: x(total) - x(acc) - 2, height: 26,
+                            fill: "var(--baseline)", opacity: 0.45, rx: 3 }, s);
+    hover(fr, `headroom\n${row.free.toFixed(2)} GiB / card`);
+    el("text", { x: x(total) + 8, y: y0 + 17, class: "val" }, s).textContent = "95 GiB";
+  });
+})();
+
+/* ---- journey horizontal bars ---- */
+(function journeyChart() {
+  const W = 900, rowH = 40, T = 8, B = 30, L = 16, R = 70;
+  const H = T + JOURNEY.length * rowH + B;
+  const s = svgRoot("c-journey", W, H);
+  const max = 250;
+  const x = v => L + (W - L - R) * (v / max);
+  for (const tv of [0, 50, 100, 150, 200, 250]) {
+    el("line", { x1: x(tv), x2: x(tv), y1: T, y2: H - B, stroke: "var(--grid)", "stroke-width": 1 }, s);
+    el("text", { x: x(tv), y: H - B + 16, "text-anchor": "middle" }, s).textContent = tv;
+  }
+  el("text", { x: W - 8, y: H - B + 16, "text-anchor": "end" }, s).textContent = "tok/s";
+  JOURNEY.forEach((d, i) => {
+    const y0 = T + i * rowH + 6;
+    const attrs = { x: x(0), y: y0 + 14, width: x(d.v) - x(0), height: 14, rx: 3 };
+    if (d.ref) { attrs.fill = "none"; attrs.stroke = "var(--muted)"; attrs["stroke-width"] = 1.5; attrs["stroke-dasharray"] = "4 3"; }
+    else attrs.fill = "var(--s1)";
+    const r = el("rect", attrs, s);
+    hover(r, `${d.name}\n${d.v} tok/s single stream, low effort`);
+    el("text", { x: x(0), y: y0 + 9, class: "val", "text-anchor": "start", "font-size": "11.5" }, s).textContent = d.name;
+    el("text", { x: x(d.v) + 8, y: y0 + 25.5, class: "val" }, s).textContent = d.v;
+  });
+})();
+
+/* ---- table ---- */
+document.getElementById("tbody").innerHTML = SWEEP.map(d => `<tr>
+  <td>${d.ctx}</td><td>${d.tok.toLocaleString()}</td><td>${d.ttft} s</td>
+  <td>${d.pre.toLocaleString()}</td><td>${d.dec}</td>
+  <td>${d.p0p ?? "–"} / ${d.p0d ?? "–"}</td>
+  <td>${d.p1p ?? "–"} / ${d.p1d ?? "–"}</td>
+  <td>15 865 MHz</td>
+</tr>`).join("");
+</script>
