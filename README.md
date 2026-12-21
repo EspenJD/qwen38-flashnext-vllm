@@ -23,8 +23,10 @@ This work stands on other people's code and checkpoints:
 - **The SGLang / LMSYS team** — the SGLang NVFP4 reference numbers this config
   is benchmarked against, and cookbook guidance on this model family.
 
-No license is offered for the scripts in this repository; the modified vLLM
-file in `vllm-patch/` remains under its upstream Apache-2.0 terms.
+## License
+
+Apache-2.0, see `LICENSE`. The modified vLLM file in `vllm-patch/` keeps its
+upstream Apache-2.0 header.
 
 ## Results
 
